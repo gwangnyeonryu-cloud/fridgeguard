@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 식품안전나라 공공 API는 http 주소만 제공해요 -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">openapi.foodsafetykorea.go.kr</domain>
+    </domain-config>
+</network-security-config>

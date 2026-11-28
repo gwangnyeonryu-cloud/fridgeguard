@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 흰 날짜 스티커 위에 바코드 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M54,28a26,26 0,1 1,0 52a26,26 0,1 1,0 -52z" />
+    <path android:fillColor="#F2A900"
+        android:pathData="M72,30a8,8 0,1 1,0 16a8,8 0,1 1,0 -16z" />
+    <path android:fillColor="#18201B"
+        android:pathData="M39,43h3v22h-3z M44,43h2v22h-2z M48,43h4v22h-4z M54,43h2v22h-2z M58,43h3v22h-3z M63,43h2v22h-2z M67,43h3v22h-3z" />
+</vector>

@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>냉장고 지킴이</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 부엌 냉장고 문에 붙은 메모처럼 친근하고 실용적
+   IDEA: 식품에 붙이는 날짜 스티커 / 라벨 — 각 품목이 남은 날짜 스티커를 단 라벨
+   PICTURE: 첫 화면 = 실제 품목 목록, 큼직한 D-day 스티커가 그림 역할
+   COLOUR and TYPE: 잎사귀 초록 띠 + 흰 바탕, 임박은 노랑, 지남은 토마토 빨강 / Black Han Sans + IBM Plex Sans KR
+   LAYOUT: 초록 머리띠(요약+스캔 버튼) → 알림 → 필터 → 라벨 목록 → 통계/설정 */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#111613);--card:light-dark(#fff,#1a211d);--ink:light-dark(#18201b,#eef2ee);--mute:light-dark(#5d6a62,#9fb0a5);--line:light-dark(#e3e7e2,#2b352f);--leaf:light-dark(#1f6b45,#174f34);--leafink:#fff;--soon:#f2a900;--bad:#e2452c;--ok:light-dark(#2f8a57,#52b47c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Black Han Sans","IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--soon);outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:0 max(4vw,14px)}
+header{background:var(--leaf);color:var(--leafink);padding:22px 0 26px}
+header h1{font-size:clamp(32px,7vw,44px)}
+.sum{display:flex;gap:10px;margin:16px 0 18px;flex-wrap:wrap}
+.sum div{flex:1 1 90px;background:rgba(255,255,255,.12);border-radius:14px;padding:10px 12px}
+.sum b{display:block;font-family:"Black Han Sans";font-weight:400;font-size:30px;line-height:1}
+.sum span{font-size:13px;opacity:.9}
+.scan{width:100%;min-height:58px;border:0;background:#fff;color:#123d28;font-weight:700;font-size:18px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 6px 0 rgba(0,0,0,.18)}
+.scan svg{width:30px;height:30px}
+.alert{margin:16px 0 0;border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--soon) 18%,var(--card));border:1px solid color-mix(in srgb,var(--soon) 55%,transparent)}
+.alert.bad{background:color-mix(in srgb,var(--bad) 14%,var(--card));border-color:color-mix(in srgb,var(--bad) 50%,transparent)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 10px;align-items:center}
+.chip{border-radius:999px;min-height:40px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.search{flex:1 1 180px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px}
+.list{display:grid;gap:10px;padding:0;margin:0 0 20px;list-style:none}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.tag{width:78px;height:78px;border-radius:50%;display:grid;place-items:center;text-align:center;color:#fff;background:var(--ok);box-shadow:inset 0 -6px 0 rgba(0,0,0,.15),0 2px 0 rgba(0,0,0,.08)}
+.tag.soon{background:var(--soon);color:#2a2000}.tag.bad{background:var(--bad)}
+.tag b{font-family:"Black Han Sans";font-weight:400;font-size:24px;line-height:1;display:block}
+.tag small{font-size:12px}
+.name{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.meta{color:var(--mute);font-size:13px;white-space:normal}
+.meta span{white-space:nowrap;margin-right:10px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.acts button{min-height:40px;padding:0 12px;font-size:15px}
+.eat{background:var(--leaf);color:#fff;border-color:var(--leaf)}
+.empty{text-align:center;color:var(--mute);padding:34px 10px;border:2px dashed var(--line);border-radius:16px}
+.note{font-size:13px;color:var(--mute)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
+.panel h2{font-size:22px;margin-bottom:10px}
+.bar{height:14px;border-radius:7px;background:color-mix(in srgb,var(--bad) 70%,var(--card));overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--ok)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.sheet.on{display:flex}
+.box{background:var(--bg);width:100%;max-width:560px;max-height:94vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px max(4vw,16px) 24px}
+.box h2{font-size:26px;margin-bottom:12px}
+.cam{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:4/3;display:none}
+.cam.on{display:block}
+.cam video{width:100%;height:100%;object-fit:cover}
+.cam::after{content:"";position:absolute;left:12%;right:12%;top:40%;height:20%;border:3px solid var(--soon);border-radius:10px;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.cam::after{animation:none}}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label{display:block;font-size:14px;font-weight:500;margin:12px 0 4px}
+.f{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:8px 12px}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.quick button{min-height:38px;font-size:14px;border-radius:999px}
+.primary{width:100%;min-height:52px;margin-top:16px;background:var(--leaf);color:#fff;border:0;font-weight:700}
+.photo{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.photo label{margin:0;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:16px}
+.msg{font-size:14px;min-height:1.5em;color:var(--mute)}
+.msg.good{color:var(--ok);font-weight:700}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:14px;display:none;align-items:center;gap:10px;z-index:30;max-width:92vw}
+.toast.on{display:flex}.toast button{background:transparent;color:var(--soon);border:0;font-weight:700}
+textarea.f{min-height:90px}
+@media(max-width:600px){.tag{width:66px;height:66px}.tag b{font-size:20px}.row2{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>냉장고 지킴이</h1>
+  <div class="sum" id="sum"></div>
+  <button class="scan" id="openAdd"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 9V4h5M22 4h5v5M27 21v5h-5M8 26H3v-5"/><path d="M8 10v10M11 10v10M14.5 10v10M18 10v10M21.5 10v10" stroke-width="1.8"/></svg>바코드 찍고 추가하기</button>
+</div></header>
+
+<main class="wrap">
+  <div id="alert"></div>
+  <div class="tools" role="group" aria-label="보기">
+    <button class="chip" data-f="all" aria-pressed="true">전체</button>
+    <button class="chip" data-f="soon" aria-pressed="false">임박</button>
+    <button class="chip" data-f="bad" aria-pressed="false">기한 지남</button>
+    <input class="search" id="q" type="search" placeholder="이름·바코드 검색" aria-label="검색">
+  </div>
+  <p class="note" id="sampleNote" hidden>지금 보이는 3개는 예시 데이터예요. <button id="clearSample" style="min-height:32px;font-size:13px">예시 지우기</button></p>
+  <ul class="list" id="list"></ul>
+
+  <section class="panel">
+    <h2>얼마나 아꼈을까</h2>
+    <div id="stats"></div>
+  </section>
+  <section class="panel">
+    <h2>설정</h2>
+    <label for="days">며칠 전부터 임박으로 알려줄까요?</label>
+    <select class="f" id="days"><option>1</option><option>2</option><option selected>3</option><option>5</option><option>7</option></select>
+    <div id="appOnly" hidden>
+      <label for="apikey">식품안전나라 API 키 (선택)</label>
+      <input class="f" id="apikey" autocomplete="off" placeholder="없으면 비워두세요">
+      <p class="note">키를 넣으면 국산 식품 이름을 더 잘 찾아요. 키가 없어도 Open Food Facts에서 찾아요.</p>
+    </div>
+    <p class="note" id="storeNote"></p>
+    <details><summary>데이터 백업·복원</summary>
+      <p class="note">아래 내용을 복사해 두었다가, 다른 기기에 붙여넣고 [복원]을 누르면 옮겨져요.</p>
+      <textarea class="f" id="backup" aria-label="백업 데이터"></textarea>
+      <div class="acts"><button id="copyBk">복사</button><button id="restore">복원</button></div>
+    </details>
+  </section>
+</main>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="box">
+    <h2 id="sheetTitle">품목 추가</h2>
+    <div class="cam" id="cam"><video id="video" playsinline muted></video></div>
+    <div class="photo">
+      <button id="liveBtn" type="button">실시간 스캔</button>
+      <label for="photo">📷 사진으로 바코드 찍기</label>
+      <input id="photo" type="file" accept="image/*" capture="environment" hidden>
+    </div>
+    <p class="msg" id="scanMsg">바코드가 잘 보이게 가까이에서 찍어주세요.</p>
+    <form id="form">
+      <input type="hidden" id="eid">
+      <label for="code">바코드 번호</label>
+      <input class="f" id="code" inputmode="numeric" placeholder="스캔하거나 직접 입력">
+      <label for="name">제품 이름 *</label>
+      <input class="f" id="name" required placeholder="예: 서울우유 1L">
+      <div class="row2">
+        <div><label for="buy">구입일</label><input class="f" id="buy" type="date" required></div>
+        <div><label for="exp">유통기한 *</label><input class="f" id="exp" type="date" required></div>
+      </div>
+      <div class="quick" id="quick">
+        <button type="button" data-d="3">+3일</button><button type="button" data-d="7">+1주</button><button type="button" data-d="14">+2주</button><button type="button" data-d="30">+1달</button><button type="button" data-d="180">+6달</button>
+      </div>
+      <div class="row2">
+        <div><label for="qty">수량</label><input class="f" id="qty" type="number" min="1" value="1"></div>
+        <div><label for="place">보관</label><select class="f" id="place"><option>냉장</option><option>냉동</option><option>실온</option></select></div>
+      </div>
+      <button class="primary" type="submit" id="saveBtn">저장</button>
+      <button type="button" id="cancel" style="width:100%;margin-top:8px">닫기</button>
+    </form>
+  </div>
+</div>
+<div class="toast" id="toast"><span id="toastTxt"></span><button id="undo">되돌리기</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='fridgeguard.v1';
+const ymd=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
+const today=()=>ymd(new Date());
+const addDays=(s,n)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return ymd(d)};
+const dday=s=>Math.round((new Date(s+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+let S={items:[],catalog:{},stats:{eaten:0,wasted:0},alertDays:3,t:0,seeded:false};
+let filter='all',undoSnap=null,toastT=0,dbRef=null;
+const APP=!!(window.Android&&window.Android.isApp);
+function syncApp(){if(!APP)return;try{Android.syncItems(JSON.stringify({items:S.items.filter(i=>!i.sample),alertDays:S.alertDays}))}catch(e){}}
+
+function seed(){
+  const t=today();
+  S.items=[
+    {id:uid(),name:'우유 1L',code:'8801115114154',buy:addDays(t,-6),exp:addDays(t,-1),qty:1,place:'냉장',sample:true},
+    {id:uid(),name:'두부',code:'8801007160337',buy:addDays(t,-3),exp:addDays(t,2),qty:1,place:'냉장',sample:true},
+    {id:uid(),name:'냉동만두',code:'8801007325682',buy:addDays(t,-10),exp:addDays(t,120),qty:2,place:'냉동',sample:true}];
+  S.seeded=true;
+}
+function loadLocal(){try{const r=localStorage.getItem(KEY);return r?JSON.parse(r):null}catch(e){return null}}
+function save(){
+  S.t=Date.now();
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  if(dbRef){dbRef.set({json:JSON.stringify(S),t:S.t}).catch(()=>{})}
+  syncApp();render();
+}
+
+function status(it){const d=dday(it.exp);return d<0?'bad':d<=S.alertDays?'soon':'ok'}
+function tagHTML(it){
+  const d=dday(it.exp),st=status(it);
+  const big=d<0?'D+'+(-d):d===0?'오늘':'D-'+d;
+  const sm=d<0?'기한 지남':d===0?'까지':'남음';
+  return `<div class="tag ${st==='ok'?'':st}" aria-label="유통기한 ${esc(big)}"><div><b>${esc(big)}</b><small>${sm}</small></div></div>`;
+}
+function render(){
+  const items=[...S.items].sort((a,b)=>a.exp.localeCompare(b.exp));
+  const soon=items.filter(i=>status(i)==='soon'),bad=items.filter(i=>status(i)==='bad');
+  $('sum').innerHTML=`<div><b>${items.length}</b><span>보관 중</span></div><div><b>${soon.length}</b><span>임박 (${S.alertDays}일 이내)</span></div><div><b>${bad.length}</b><span>기한 지남</span></div>`;
+  let a='';
+  if(bad.length)a+=`<div class="alert bad"><b>기한이 지난 품목 ${bad.length}개</b> — ${bad.slice(0,3).map(i=>esc(i.name)).join(', ')}${bad.length>3?' 외':''}. 상태를 확인해 주세요.</div>`;
+  if(soon.length)a+=`<div class="alert"><b>곧 기한이 와요</b> — ${soon.slice(0,3).map(i=>esc(i.name)+' ('+(dday(i.exp)===0?'오늘':'D-'+dday(i.exp))+')').join(', ')}${soon.length>3?' 외':''}. 먼저 드세요!</div>`;
+  $('alert').innerHTML=a;
+  const q=$('q').value.trim().toLowerCase();
+  const shown=items.filter(i=>(filter==='all'||status(i)===filter)&&(!q||i.name.toLowerCase().includes(q)||(i.code||'').includes(q)));
+  $('list').innerHTML=shown.length?shown.map(i=>`<li class="item">${tagHTML(i)}<div>
+    <div class="name">${esc(i.name)}${i.qty>1?' ×'+esc(i.qty):''}</div>
+    <div class="meta"><span>유통기한 ${esc(i.exp)}</span><span>구입 ${esc(i.buy)}</span><span>${esc(i.place||'')}</span>${i.code?`<span>${esc(i.code)}</span>`:''}</div>
+    <div class="acts"><button class="eat" data-a="eat" data-id="${esc(i.id)}">다 먹었어요</button>${i.qty>1?`<button data-a="one" data-id="${esc(i.id)}">1개 먹음</button>`:''}<button data-a="waste" data-id="${esc(i.id)}">버렸어요</button><button data-a="edit" data-id="${esc(i.id)}">수정</button></div>
+  </div></li>`).join(''):`<li class="empty">${items.length?'조건에 맞는 품목이 없어요.':'아직 등록된 품목이 없어요.<br>위의 [바코드 찍고 추가하기]로 시작하세요.'}</li>`;
+  $('sampleNote').hidden=!S.items.some(i=>i.sample);
+  const {eaten,wasted}=S.stats,tot=eaten+wasted,pct=tot?Math.round(eaten/tot*100):0;
+  $('stats').innerHTML=tot?`<div class="big" style="font-size:36px">${pct}%</div><div class="bar"><i style="width:${pct}%"></i></div><p class="note" style="margin:0">끝까지 먹은 품목 ${eaten}개 · 버린 품목 ${wasted}개</p>`:`<p class="note" style="margin:0">품목을 [다 먹었어요] 또는 [버렸어요]로 정리하면, 버리지 않고 먹은 비율이 여기 쌓여요.</p>`;
+  $('days').value=String(S.alertDays);
+  $('backup').value=JSON.stringify({items:S.items,catalog:S.catalog,stats:S.stats,alertDays:S.alertDays});
+}
+
+function toast(txt){
+  $('toastTxt').textContent=txt;$('toast').classList.add('on');
+  clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),5000);
+}
+function snap(){undoSnap=JSON.stringify(S)}
+$('undo').addEventListener('click',()=>{if(undoSnap){S=JSON.parse(undoSnap);undoSnap=null;save()}$('toast').classList.remove('on')});
+
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;
+  const it=S.items.find(i=>i.id===b.dataset.id);if(!it)return;
+  const a=b.dataset.a;
+  if(a==='edit')return openSheet(it);
+  snap();
+  if(a==='one'){it.qty-=1;S.stats.eaten+=0;toast(it.name+' 1개 먹음');}
+  else{
+    S.items=S.items.filter(i=>i!==it);
+    if(!it.sample){a==='eat'?S.stats.eaten++:S.stats.wasted++}
+    toast(a==='eat'?`${it.name} 다 먹었어요 👍`:`${it.name} 정리했어요`);
+  }
+  save();
+});
+document.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{
+  filter=c.dataset.f;document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c));render();
+}));
+$('q').addEventListener('input',render);
+$('days').addEventListener('change',()=>{S.alertDays=+$('days').value;save()});
+$('clearSample').addEventListener('click',()=>{snap();S.items=S.items.filter(i=>!i.sample);save();toast('예시를 지웠어요')});
+$('copyBk').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('backup').value);toast('복사했어요')}catch(e){$('backup').select();toast('길게 눌러 직접 복사해 주세요')}});
+$('restore').addEventListener('click',()=>{
+  try{const d=JSON.parse($('backup').value);if(!Array.isArray(d.items))throw 0;
+    snap();S.items=d.items.map(i=>({id:String(i.id||uid()),name:String(i.name||'이름 없음'),code:String(i.code||''),buy:String(i.buy||today()),exp:String(i.exp||today()),qty:Math.max(1,+i.qty||1),place:String(i.place||'냉장')}));
+    S.catalog=d.catalog&&typeof d.catalog==='object'?d.catalog:{};S.stats={eaten:+d.stats?.eaten||0,wasted:+d.stats?.wasted||0};S.alertDays=+d.alertDays||3;save();toast('복원했어요');
+  }catch(e){toast('백업 내용을 읽을 수 없어요')}
+});
+
+/* ---------- 추가/수정 시트 ---------- */
+function openSheet(it){
+  $('form').reset();$('eid').value=it?it.id:'';
+  $('sheetTitle').textContent=it?'품목 수정':'품목 추가';
+  $('code').value=it?.code||'';$('name').value=it?.name||'';
+  $('buy').value=it?.buy||today();$('exp').value=it?.exp||'';
+  $('qty').value=it?.qty||1;$('place').value=it?.place||'냉장';
+  setMsg('바코드가 잘 보이게 가까이에서 찍어주세요.');
+  $('sheet').classList.add('on');
+  if(!it){APP?nativeScan():startLive(true)}
+}
+function nativeScan(){try{setMsg('스캐너를 여는 중…');Android.scanBarcode()}catch(e){setMsg('스캐너를 열지 못했어요. 번호를 직접 입력해 주세요.')}}
+window.onNativeBarcode=c=>{if(c)gotCode(String(c))};
+window.onNativeScanFail=r=>setMsg(r==='cancel'?'스캔을 취소했어요. [바코드 스캔]을 다시 누르거나 번호를 직접 입력하세요.':'스캐너를 쓸 수 없어요. 번호를 직접 입력해 주세요.');
+window.onNativeLookup=(code,name)=>{
+  if($('code').value!==String(code))return;
+  if(name&&!$('name').value){$('name').value=String(name);setMsg(`인식 완료: ${code} — "${name}" 을(를) 찾았어요. 유통기한만 넣으세요.`,true);$('exp').focus()}
+  else if(!name)setMsg(`인식 완료: ${code} — 제품 이름을 찾지 못했어요. 직접 입력해 주세요.`,true);
+};
+function closeSheet(){stopLive();$('sheet').classList.remove('on')}
+$('openAdd').addEventListener('click',()=>openSheet(null));
+$('cancel').addEventListener('click',closeSheet);
+$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeSheet()});
+$('quick').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(b)$('exp').value=addDays($('buy').value||today(),+b.dataset.d)});
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const v={code:$('code').value.trim(),name:$('name').value.trim(),buy:$('buy').value,exp:$('exp').value,qty:Math.max(1,+$('qty').value||1),place:$('place').value};
+  if(!v.name||!v.exp)return;
+  snap();
+  const id=$('eid').value,it=S.items.find(i=>i.id===id);
+  if(it){Object.assign(it,v);delete it.sample}else S.items.push({id:uid(),...v});
+  if(v.code)S.catalog[v.code]={name:v.name,place:v.place,days:dday(v.exp)-dday(v.buy)};
+  save();closeSheet();toast(it?'수정했어요':`${v.name} 추가했어요`);
+});
+$('code').addEventListener('change',()=>fillFromCatalog($('code').value.trim()));
+function fillFromCatalog(code){
+  const c=S.catalog[code];if(!c)return false;
+  if(!$('name').value)$('name').value=c.name;
+  $('place').value=c.place||'냉장';
+  if(!$('exp').value&&c.days>0)$('exp').value=addDays($('buy').value||today(),c.days);
+  return true;
+}
+function setMsg(t,good){$('scanMsg').textContent=t;$('scanMsg').classList.toggle('good',!!good)}
+function gotCode(code){
+  $('code').value=code;stopLive();
+  if(navigator.vibrate)try{navigator.vibrate(80)}catch(e){}
+  const known=fillFromCatalog(code);
+  setMsg(known?`인식 완료: ${code} — 전에 등록한 제품이라 정보를 채웠어요.`:`인식 완료: ${code} — 이름과 유통기한을 입력하세요.`,true);
+  if(!known&&APP&&!$('name').value){setMsg(`인식 완료: ${code} — 제품 이름을 찾는 중…`,true);try{Android.lookup(code)}catch(e){}}
+  $('name').value?$('exp').focus():$('name').focus();
+}
+
+/* ---------- 바코드 인식 ---------- */
+let detector=null,zx=null,stream=null,loopT=0;
+const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+async function getDecoder(){
+  if(detector||zx)return true;
+  if('BarcodeDetector' in window){
+    try{const want=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','qr_code','itf'];
+      const sup=await BarcodeDetector.getSupportedFormats();const f=want.filter(x=>sup.includes(x));
+      if(f.length){detector=new BarcodeDetector({formats:f});return true}}catch(e){}
+  }
+  try{
+    if(!window.ZXing)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+    const hints=new Map();hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+    zx=new ZXing.BrowserMultiFormatReader(hints);return true;
+  }catch(e){return false}
+}
+async function decodeCanvas(){
+  if(detector){const r=await detector.detect(canvas);return r[0]?.rawValue||null}
+  if(zx){try{const r=await zx.decodeFromImageUrl(canvas.toDataURL('image/jpeg',.9));return r?.getText()||null}catch(e){return null}}
+  return null;
+}
+$('photo').addEventListener('change',async()=>{
+  const file=$('photo').files[0];if(!file)return;
+  stopLive();setMsg('사진에서 바코드를 찾는 중…');
+  if(!await getDecoder()){setMsg('이 기기에서 바코드 인식기를 불러오지 못했어요. 번호를 직접 입력해 주세요.');return}
+  try{
+    const img=await createImageBitmap(file);
+    const sc=Math.min(1,1600/Math.max(img.width,img.height));
+    canvas.width=Math.round(img.width*sc);canvas.height=Math.round(img.height*sc);
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    const code=await decodeCanvas();
+    code?gotCode(code):setMsg('바코드를 찾지 못했어요. 더 가까이, 흔들림 없이 다시 찍어보세요.');
+  }catch(e){setMsg('사진을 읽지 못했어요. 다시 시도해 주세요.')}
+  $('photo').value='';
+});
+async function startLive(quiet){
+  if(stream)return;
+  if(!navigator.mediaDevices?.getUserMedia){if(!quiet)setMsg('이 화면에서는 실시간 스캔을 쓸 수 없어요. [사진으로 바코드 찍기]를 눌러주세요.');return}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}}});
+  }catch(e){stream=null;if(!quiet)setMsg('카메라 미리보기가 막혀 있어요. [사진으로 바코드 찍기]를 눌러주세요. (APK에서는 실시간 스캔돼요)');return}
+  const v=$('video');v.srcObject=stream;$('cam').classList.add('on');
+  try{await v.play()}catch(e){}
+  if(!await getDecoder()){setMsg('바코드 인식기를 불러오지 못했어요.');return}
+  setMsg('네모 칸에 바코드를 맞춰주세요.');
+  const tick=async()=>{
+    if(!stream)return;
+    if(v.videoWidth){canvas.width=v.videoWidth;canvas.height=v.videoHeight;ctx.drawImage(v,0,0);
+      const c=await decodeCanvas();if(c&&stream)return gotCode(c)}
+    loopT=setTimeout(tick,detector?200:500);
+  };tick();
+}
+function stopLive(){clearTimeout(loopT);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cam').classList.remove('on')}
+$('liveBtn').addEventListener('click',()=>APP?nativeScan():startLive(false));
+
+/* ---------- 휴대폰 알림 (지원되는 환경에서만) ---------- */
+function notifyOnce(){
+  try{
+    if(!('Notification' in window)||Notification.permission!=='granted')return;
+    const k='fridgeguard.notified',d=today();if(localStorage.getItem(k)===d)return;
+    const n=S.items.filter(i=>status(i)!=='ok');if(!n.length)return;
+    new Notification('냉장고 지킴이',{body:`유통기한 확인이 필요한 품목 ${n.length}개: `+n.slice(0,3).map(i=>i.name).join(', ')});
+    localStorage.setItem(k,d);
+  }catch(e){}
+}
+
+/* ---------- 시작 ---------- */
+const local=loadLocal();
+if(local&&Array.isArray(local.items))S={...S,...local};else seed();
+$('storeNote').textContent='데이터는 이 기기에 저장돼요.';
+if(APP){
+  $('liveBtn').textContent='바코드 스캔';$('appOnly').hidden=false;
+  document.querySelector('label[for=photo]').hidden=true;
+  $('storeNote').textContent='데이터는 이 휴대폰에 저장돼요. 기한이 다가오면 하루 한 번 휴대폰 알림을 보내요. 앱을 지우기 전에는 백업을 복사해 두세요.';
+  try{$('apikey').value=Android.getApiKey()||''}catch(e){}
+  $('apikey').addEventListener('change',()=>{try{Android.setApiKey($('apikey').value.trim());toast('API 키를 저장했어요')}catch(e){}});
+  syncApp();
+}
+render();if(!APP)notifyOnce();
+setInterval(render,60*60*1000);
+(async()=>{
+  try{
+    if(!window.claude?.use)return;
+    const db=await claude.use('db'),user=await claude.use('user');if(!db||!user)return;
+    const id=await user.id();if(!id)return;
+    const ref=db.collection('data/users/'+id).doc('state');
+    let r=await ref.get();let d=r&&(typeof r.data==='function'?r.data():(r.data??r));
+    if(d&&d.json&&+d.t>(S.t||0)){const p=JSON.parse(d.json);if(Array.isArray(p.items)){S={...S,...p};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}}
+    dbRef=ref;$('storeNote').textContent='데이터는 내 Claude 계정에 저장돼 다른 기기에서도 이어서 볼 수 있어요.';
+    if(!d||+d.t<(S.t||0))ref.set({json:JSON.stringify(S),t:S.t||Date.now()}).catch(()=>{});
+    render();
+  }catch(e){}
+})();
+}
+</script>
+</body>
+</html>
