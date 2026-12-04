@@ -11,8 +11,10 @@ android {
         applicationId = "com.fridgeguard.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        // GitHub Actions 빌드 번호로 버전이 자동으로 올라가요 → 기존 앱 위에 덮어 설치(데이터 유지)
+        val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = runNumber
+        versionName = "1.$runNumber"
     }
 
     // 고정된 서명 키: 새 버전을 설치할 때 앱을 지우지 않고 덮어쓸 수 있어요.
